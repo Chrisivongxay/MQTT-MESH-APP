@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesh Bluetooth App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Mesh Bluetooth App</h1>
+
+  <section class="card">
+    <h2>1. Connect</h2>
+    <button id="connectBtn">Connect Bluetooth</button>
+    <button id="disconnectBtn">Disconnect</button>
+    <span id="status" class="badge disconnected">disconnected</span>
+  </section>
+
+  <section class="card">
+    <h2>1b. MQTT (optional)</h2>
+    <div class="grid">
+      <label>Broker (wss://)<input id="mqttUrl"></label>
+      <label>Root topic<input id="mqttRoot"></label>
+      <label>Username<input id="mqttUser"></label>
+      <label>Password<input id="mqttPass" type="password"></label>
+      <label>Channel name<input id="mqttChannel"></label>
+      <label>Channel key (base64)<input id="mqttKey"></label>
+    </div>
+    <button id="mqttConnectBtn">Connect MQTT</button>
+    <button id="mqttDisconnectBtn">Disconnect</button>
+    <span id="mqttStatus" class="badge disconnected">disconnected</span>
+  </section>
+
+  <section class="card">
+    <h2>2. Channel</h2>
+    <select id="channel"></select>
+    <p class="hint">Channels load from the radio after connecting.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Send</h2>
+    <label>Send via
+      <select id="via">
+        <option value="radio">Bluetooth radio (LoRa)</option>
+        <option value="mqtt">MQTT</option>
+        <option value="both">Both</option>
+      </select>
+    </label>
+    <p>Test message: <code id="testText"></code></p>
+    <button id="sendTest">Send Test Message</button>
+    <p>Verification packet:</p>
+    <pre id="preview"></pre>
+    <button id="sendSensor">Send Verification Packet</button>
+  </section>
+
+  <section class="card">
+    <h2>4. Channel Log <button id="clearBtn" class="small">Clear</button></h2>
+    <div id="log"></div>
+  </section>
+
+  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+  <script src="app.js"></script>
+  <script src="mqtt-mode.js"></script>
+</body>
+</html>

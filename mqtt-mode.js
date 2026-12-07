@@ -2,7 +2,7 @@
 // Browsers can only do MQTT over secure WebSockets (wss://), so the broker must support that.
 
 const MQTT_DEFAULTS = {
-  url: "wss://broker.emqx.io:8084/mqtt",
+  url: "wss://jolly-star-7fed.chrisivongxay.workers.dev/mqtt",,
   user: "meshdev",
   pass: "large4cats",
   root: "msh/US",

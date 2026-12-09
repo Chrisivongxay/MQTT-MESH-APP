@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sensor Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .back { display: inline-block; margin-bottom: .5rem; color: #2563eb; text-decoration: none; font-size: .9rem; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1rem; }
+    .stat { background: #fff; border-radius: 10px; padding: .8rem 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .stat .num { font-size: 1.5rem; font-weight: 700; }
+    .stat .lbl { font-size: .8rem; color: #6b7280; }
+    .nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+    .node { border: 1px solid #e5e7eb; border-radius: 8px; padding: .7rem .8rem; }
+    .node.mine { border-color: #2563eb; background: #eff6ff; }
+    .node h3 { margin: 0 0 .4rem; font-size: .95rem; display: flex; justify-content: space-between; }
+    .node .ago { font-weight: 400; color: #6b7280; font-size: .75rem; }
+    .reading { display: flex; justify-content: space-between; font-size: .85rem; padding: .15rem 0; border-top: 1px dashed #eee; }
+    .reading .v { font-weight: 600; font-family: monospace; }
+    .filters { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+    .filters select { min-width: 140px; }
+    .tablewrap { max-height: 420px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #eee; }
+    th { position: sticky; top: 0; background: #f9fafb; }
+    tr.mine td { background: #eff6ff; }
+    td.val { font-family: monospace; }
+    .err { color: #dc2626; }
+    @media (max-width: 500px) { .stats { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <a class="back" href="index.html">← Back to Mesh App</a>
+  <div class="top">
+    <h1>Sensor Dashboard</h1>
+    <button id="refreshBtn">Refresh</button>
+  </div>
+  <p class="hint" id="status">Loading…</p>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="statCount">–</div><div class="lbl">Readings</div></div>
+    <div class="stat"><div class="num" id="statNodes">–</div><div class="lbl">Nodes</div></div>
+    <div class="stat"><div class="num" id="statLatest">–</div><div class="lbl">Last reading</div></div>
+  </div>
+
+  <section class="card">
+    <h2>Nodes (latest values)</h2>
+    <div id="nodes" class="nodes"></div>
+  </section>
+
+  <section class="card">
+    <h2>History</h2>
+    <div class="filters">
+      <select id="nodeFilter"><option value="">All nodes</option></select>
+      <select id="varFilter"><option value="">All variables</option></select>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Time</th><th>Node</th><th>Variable</th><th>Value</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+<script>
+// ===== Settings =====
+const HISTORY_URL = "https://nodered.nicktorstenson.com/sensor-api/history";
+// Backup route through your Cloudflare worker, used only if the server blocks the browser (CORS)
+const PROXY_URL   = "https://jolly-star-7fed.chrisivongxay.workers.dev/history";
+const MY_NODE     = "christian";
+const REFRESH_MS  = 10000;
+
+const $ = (id) => document.getElementById(id);
+let rows = [];
+
+async function fetchJson(url) {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function load() {
+  let json, via = "server";
+  try {
+    json = await fetchJson(HISTORY_URL);
+  } catch (e1) {
+    try { json = await fetchJson(PROXY_URL); via = "proxy"; }
+    catch (e2) {
+      $("status").innerHTML = `<span class="err">Couldn't load data: ${e1.message}. (Proxy: ${e2.message})</span>`;
+      return;
+    }
+  }
+  rows = Array.isArray(json) ? json : (json.history || []);
+  rows.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+  $("status").textContent = `Updated ${new Date().toLocaleTimeString()} · ${rows.length} readings (via ${via}) · auto-refresh every ${REFRESH_MS / 1000}s`;
+  render();
+}
+
+function fmtValue(variable, v) {
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (variable === "door_open") return Number(v) ? "Open" : "Closed";
+  if (variable.includes("temperature") && typeof v === "number") return v.toFixed(1) + "°";
+  if (variable.includes("humidity") && typeof v === "number") return v.toFixed(1) + "%";
+  if (typeof v === "number") return Number.isInteger(v) ? v : v.toFixed(2);
+  return String(v);
+}
+
+function ago(ts) {
+  const s = Math.round((Date.now() - new Date(ts)) / 1000);
+  if (isNaN(s)) return "";
+  if (s < 60) return s + "s ago";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+
+function fillSelect(sel, values, label) {
+  const keep = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>`;
+  values.forEach((v) => sel.add(new Option(v, v)));
+  sel.value = values.includes(keep) ? keep : "";
+}
+
+function render() {
+  const nodes = [...new Set(rows.map((r) => r.node_id))].sort();
+  const vars = [...new Set(rows.map((r) => r.variable))].sort();
+
+  // stat tiles
+  $("statCount").textContent = rows.length;
+  $("statNodes").textContent = nodes.length;
+  $("statLatest").textContent = rows[0] ? ago(rows[0].timestamp) : "–";
+
+  // node cards: latest value per variable
+  const latest = {};
+  for (const r of rows) {                         // rows are newest first
+    latest[r.node_id] ||= { time: r.timestamp, vars: {} };
+    if (!(r.variable in latest[r.node_id].vars)) latest[r.node_id].vars[r.variable] = r.value;
+  }
+  $("nodes").innerHTML = "";
+  for (const node of Object.keys(latest).sort((a, b) => (b === MY_NODE) - (a === MY_NODE))) {
+    const card = document.createElement("div");
+    card.className = "node" + (node === MY_NODE ? " mine" : "");
+    const h = document.createElement("h3");
+    h.textContent = node;
+    const a = document.createElement("span");
+    a.className = "ago"; a.textContent = ago(latest[node].time);
+    h.appendChild(a); card.appendChild(h);
+    for (const [variable, value] of Object.entries(latest[node].vars)) {
+      const line = document.createElement("div");
+      line.className = "reading";
+      const k = document.createElement("span"); k.textContent = variable;
+      const v = document.createElement("span"); v.className = "v"; v.textContent = fmtValue(variable, value);
+      line.append(k, v); card.appendChild(line);
+    }
+    $("nodes").appendChild(card);
+  }
+
+  // history table
+  fillSelect($("nodeFilter"), nodes, "All nodes");
+  fillSelect($("varFilter"), vars, "All variables");
+  const nf = $("nodeFilter").value, vf = $("varFilter").value;
+  $("rows").innerHTML = "";
+  for (const r of rows) {
+    if ((nf && r.node_id !== nf) || (vf && r.variable !== vf)) continue;
+    const tr = document.createElement("tr");
+    if (r.node_id === MY_NODE) tr.className = "mine";
+    const cells = [r.id, new Date(r.timestamp).toLocaleString(), r.node_id, r.variable, fmtValue(r.variable, r.value)];
+    cells.forEach((c, i) => {
+      const td = document.createElement("td");
+      td.textContent = c;
+      if (i === 4) td.className = "val";
+      tr.appendChild(td);
+    });
+    $("rows").appendChild(tr);
+  }
+}
+
+$("refreshBtn").onclick = load;
+$("nodeFilter").onchange = render;
+$("varFilter").onchange = render;
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>

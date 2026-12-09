@@ -2,12 +2,12 @@
 // Browsers can only do MQTT over secure WebSockets (wss://), so the broker must support that.
 
 const MQTT_DEFAULTS = {
-  url: "wss://jolly-star-7fed.chrisivongxay.workers.dev/mqtt",   // ← change this line
+  url: "wss://jolly-star-7fed.chrisivongxay.workers.dev/mqtt",
   user: "meshdev",
   pass: "large4cats",
   root: "msh/US",
   channel: "SENG3240",
-  key: "/lUmI6wPrYPjwzvhaUgip7yiVLI939xy4tAcXwGlANQ=",
+  key: "/lUmI6wPrYPjwzvhaUgip7yiVLI939xy4tAcXwGlANQ=",                                   // channel PSK, base64 ("AQ==" = default)
 };
 const DEFAULT_PSK = [0xd4,0xf1,0xbb,0x3a,0x20,0x29,0x07,0x59,0xf0,0xbc,0xff,0xab,0xcf,0x4e,0x69,0x01];
 

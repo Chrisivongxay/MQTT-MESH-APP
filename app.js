@@ -1,14 +1,21 @@
 // ===== Settings you can change =====
-const NODE_ID = "team-node-1";              // your node id
-const VERIFICATION_KEY = "A7F-92C";   // put your verification key here
+const NODE_ID = "christian";
 const TEST_MESSAGE = "Hello from Christian's mesh app!";
+const KEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function sensorMessage() {                  // verification packet
+function makeKey() {                        // random XXXX-XXXX verification key
+  const r = crypto.getRandomValues(new Uint8Array(8));
+  const s = [...r].map((b) => KEY_CHARS[b % KEY_CHARS.length]).join("");
+  return s.slice(0, 4) + "-" + s.slice(4);
+}
+
+let currentKey = makeKey();
+
+function sensorMessage() {                  // same format as the class verification packet
   return JSON.stringify({
     node_id: NODE_ID,
-    variable: "verification_key",
-    value: VERIFICATION_KEY,
-    timestamp: new Date().toISOString(),
+    timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    data_packs: [{ variable: "verification_key", value: currentKey }],
   });
 }
 
@@ -250,7 +257,7 @@ window.addEventListener("load", () => {
   $("connectBtn").onclick = connect;
   $("disconnectBtn").onclick = () => device?.gatt.disconnect();
   $("sendTest").onclick = () => send(TEST_MESSAGE);
-  $("sendSensor").onclick = () => send(sensorMessage());
+  $("sendSensor").onclick = async () => { await send(sensorMessage()); currentKey = makeKey(); };
   $("channel").onchange = () => log("sys", `Switched to channel ${$("channel").value}`);
   $("via").onchange = updateSendButtons;
   $("clearBtn").onclick = () => ($("log").innerHTML = "");

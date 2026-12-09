@@ -3,78 +3,233 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sensor Dashboard</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Campus Sensor Mesh · Dashboard</title>
   <style>
-    .back { display: inline-block; margin-bottom: .5rem; color: #2563eb; text-decoration: none; font-size: .9rem; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1rem; }
-    .stat { background: #fff; border-radius: 10px; padding: .8rem 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-    .stat .num { font-size: 1.5rem; font-weight: 700; }
-    .stat .lbl { font-size: .8rem; color: #6b7280; }
-    .nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
-    .node { border: 1px solid #e5e7eb; border-radius: 8px; padding: .7rem .8rem; }
-    .node.mine { border-color: #2563eb; background: #eff6ff; }
-    .node h3 { margin: 0 0 .4rem; font-size: .95rem; display: flex; justify-content: space-between; }
-    .node .ago { font-weight: 400; color: #6b7280; font-size: .75rem; }
-    .reading { display: flex; justify-content: space-between; font-size: .85rem; padding: .15rem 0; border-top: 1px dashed #eee; }
-    .reading .v { font-weight: 600; font-family: monospace; }
-    .filters { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
-    .filters select { min-width: 140px; }
-    .tablewrap { max-height: 420px; overflow-y: auto; }
+    :root {
+      --bg: #f4f6f9; --surface: #fff; --border: #e3e7ed; --text: #0f172a; --muted: #64748b; --subtle: #94a3b8;
+      --side: #0f172a; --side-text: #cbd5e1; --brand: #3b82f6; --radius: 10px;
+      --shadow: 0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.05);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; }
+    svg { flex-shrink: 0; }
+
+    /* ---- App shell: sidebar + content ---- */
+    .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+    aside { background: var(--side); color: var(--side-text); position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 1.1rem .9rem; }
+    .brand { display: flex; align-items: center; gap: .65rem; padding: .2rem .45rem 1.3rem; }
+    .logo { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #6366f1); display: grid; place-items: center; }
+    .logo svg { width: 18px; height: 18px; stroke: #fff; }
+    .brand b { display: block; color: #fff; font-size: .92rem; font-weight: 650; }
+    .brand small { color: #64748b; font-size: .72rem; }
+    .navlbl { font-size: .66rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #475569; padding: .9rem .55rem .4rem; }
+    nav a { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border-radius: 7px; color: var(--side-text); text-decoration: none; font-size: .86rem; }
+    nav a svg { width: 16px; height: 16px; stroke: currentColor; opacity: .8; }
+    nav a:hover { background: rgba(255,255,255,.06); color: #fff; }
+    nav a.active { background: rgba(59,130,246,.16); color: #fff; }
+    .side-foot { margin-top: auto; font-size: .72rem; color: #64748b; padding: .6rem .55rem 0; border-top: 1px solid rgba(255,255,255,.07); line-height: 1.6; }
+    .side-foot span { color: #94a3b8; }
+
+    .content { min-width: 0; }
+    .pagehead { position: sticky; top: 0; z-index: 5; background: rgba(244,246,249,.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    .pagehead .inner { padding: .9rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .crumbs { font-size: .78rem; color: var(--muted); }
+    .pagehead h1 { margin: .1rem 0 0; font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
+    .actions { display: flex; align-items: center; gap: .6rem; }
+    .pill { display: inline-flex; align-items: center; gap: .45rem; padding: .32rem .75rem; border-radius: 999px; font-size: .76rem; font-weight: 600; background: #fff; border: 1px solid var(--border); color: #334155; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--subtle); }
+    .pill.live .dot { background: #22c55e; animation: pulse 2s infinite; }
+    .pill.offline .dot { background: #ef4444; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+    .btn { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--border); background: #fff; color: #1e293b; padding: .45rem .85rem; border-radius: 8px; font: inherit; font-size: .82rem; font-weight: 500; cursor: pointer; box-shadow: var(--shadow); }
+    .btn:hover { background: #f8fafc; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: #2563eb; }
+    .btn svg { width: 15px; height: 15px; stroke: currentColor; }
+    .btn.spin svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    main { padding: 1.5rem 2rem 2.5rem; max-width: 1500px; }
+    .banner { display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: .7rem 1rem; border-radius: 8px; font-size: .85rem; margin-bottom: 1.2rem; }
+    .section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 2rem 0 .8rem; scroll-margin-top: 90px; }
+    .section-title h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+    .section-title span { font-size: .78rem; color: var(--muted); }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; scroll-margin-top: 90px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.05rem 1.2rem; box-shadow: var(--shadow); }
+    .kpi .lbl { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .kpi .num { font-size: 1.8rem; font-weight: 700; letter-spacing: -.02em; margin-top: .35rem; }
+    .kpi .num small { font-size: 1rem; color: var(--subtle); font-weight: 600; }
+    .kpi .hint { font-size: .75rem; color: var(--subtle); margin-top: .15rem; }
+
+    /* Sensor cards */
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .sensor { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem .9rem; box-shadow: var(--shadow); overflow: hidden; }
+    .sensor::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--c); }
+    .sensor .head { display: flex; align-items: flex-start; gap: .6rem; }
+    .icon { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 12%, white); }
+    .icon svg { width: 16px; height: 16px; stroke: var(--c); }
+    .title { display: flex; flex-direction: column; min-width: 0; }
+    .sensor .name { font-size: .86rem; font-weight: 600; color: #1e293b; }
+    .sensor .key { font-size: .7rem; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sensor .status { margin-left: auto; font-size: .7rem; color: var(--subtle); white-space: nowrap; }
+    .sensor .value { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; margin: .7rem 0 .1rem; }
+    .sensor .meta { font-size: .75rem; color: var(--muted); }
+    .sensor svg.spark { display: block; width: 100%; height: 34px; margin-top: .6rem; }
+    .sensor .keys { margin-top: .55rem; display: flex; gap: .35rem; flex-wrap: wrap; }
+    .sensor .keys span { font-size: .7rem; padding: .12rem .45rem; border-radius: 5px; background: #f1f5f9; color: #475569; }
+    .sensor.empty { background: #fafbfc; }
+    .sensor.empty .value { color: var(--subtle); font-size: .95rem; font-weight: 500; margin: .95rem 0 .2rem; }
+    .sensor.empty::before { background: var(--border); }
+    .sensor.empty .icon { background: #f1f5f9; } .sensor.empty .icon svg { stroke: var(--subtle); }
+
+    /* History table */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1.1rem; border-bottom: 1px solid var(--border); }
+    select { font: inherit; font-size: .82rem; padding: .42rem 2rem .42rem .75rem; border: 1px solid var(--border); border-radius: 8px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E") no-repeat right .6rem center; appearance: none; color: var(--text); min-width: 220px; }
+    .count { font-size: .78rem; color: var(--muted); }
+    .tablewrap { max-height: 520px; overflow: auto; }
     table { width: 100%; border-collapse: collapse; font-size: .85rem; }
-    th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #eee; }
-    th { position: sticky; top: 0; background: #f9fafb; }
-    tr.mine td { background: #eff6ff; }
-    td.val { font-family: monospace; }
-    .err { color: #dc2626; }
-    @media (max-width: 500px) { .stats { grid-template-columns: 1fr; } }
+    th { position: sticky; top: 0; background: #f8fafc; text-align: left; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: .65rem 1.1rem; border-bottom: 1px solid var(--border); }
+    td { padding: .62rem 1.1rem; border-bottom: 1px solid #f1f5f9; }
+    tbody tr:hover td { background: #f8fafc; }
+    td.id { color: var(--subtle); width: 70px; }
+    td.time { color: #475569; white-space: nowrap; width: 230px; }
+    td.keycol { color: var(--muted); font-size: .78rem; }
+    .tag { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 500; padding: .18rem .6rem; border-radius: 6px; background: color-mix(in srgb, var(--c) 10%, white); color: color-mix(in srgb, var(--c) 75%, black); }
+    .tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+    td.val { font-weight: 600; text-align: right; }
+    th.r { text-align: right; }
+    .emptyrow { text-align: center; color: var(--subtle); padding: 2.5rem; }
+
+    @media (max-width: 1300px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 1000px) { .app { grid-template-columns: 1fr; } aside { display: none; } .grid, .kpis { grid-template-columns: repeat(2, 1fr); } main, .pagehead .inner { padding-left: 1.2rem; padding-right: 1.2rem; } }
   </style>
 </head>
 <body>
-  <a class="back" href="index.html">← Back to Mesh App</a>
-  <div class="top">
-    <h1>Sensor Dashboard</h1>
-    <button id="refreshBtn">Refresh</button>
-  </div>
-  <p class="hint" id="status">Loading…</p>
-
-  <div class="stats">
-    <div class="stat"><div class="num" id="statCount">–</div><div class="lbl">Readings</div></div>
-    <div class="stat"><div class="num" id="statNodes">–</div><div class="lbl">Nodes</div></div>
-    <div class="stat"><div class="num" id="statLatest">–</div><div class="lbl">Last reading</div></div>
-  </div>
-
-  <section class="card">
-    <h2>Nodes (latest values)</h2>
-    <div id="nodes" class="nodes"></div>
-  </section>
-
-  <section class="card">
-    <h2>History</h2>
-    <div class="filters">
-      <select id="nodeFilter"><option value="">All nodes</option></select>
-      <select id="varFilter"><option value="">All variables</option></select>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg></div>
+      <div><b>Campus Sensor Mesh</b><small>SENG3240</small></div>
     </div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Node</th><th>Variable</th><th>Value</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </section>
+    <div class="navlbl">Dashboard</div>
+    <nav>
+      <a href="#overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Overview</a>
+      <a href="#sensors"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Sensors</a>
+      <a href="#history"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>History</a>
+    </nav>
+    <div class="navlbl">Tools</div>
+    <nav>
+      <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Mesh App</a>
+    </nav>
+    <div class="side-foot">Source: Node-RED sensor API<br>Last sync: <span id="lastSync">–</span></div>
+  </aside>
+
+  <div class="content">
+    <header class="pagehead">
+      <div class="inner">
+        <div>
+          <div class="crumbs">Campus Sensor Mesh / Dashboard</div>
+          <h1>Sensor Overview</h1>
+        </div>
+        <div class="actions">
+          <span id="live" class="pill"><span class="dot"></span><span id="liveText">Connecting</span></span>
+          <button id="refreshBtn" class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div id="banner" class="banner"></div>
+
+      <div class="kpis" id="overview">
+        <div class="kpi"><div class="lbl">Total readings</div><div class="num" id="kTotal">–</div><div class="hint">All time</div></div>
+        <div class="kpi"><div class="lbl">Last 24 hours</div><div class="num" id="k24">–</div><div class="hint">New readings</div></div>
+        <div class="kpi"><div class="lbl">Sensors reporting</div><div class="num" id="kSensors">–</div><div class="hint">Of all allowed variables</div></div>
+        <div class="kpi"><div class="lbl">Last update</div><div class="num" id="kLast">–</div><div class="hint" id="kLastAt">&nbsp;</div></div>
+      </div>
+
+      <div class="section-title" id="sensors"><h2>Sensors</h2><span>Latest value per variable</span></div>
+      <div id="sensorGrid" class="grid"></div>
+
+      <div class="section-title" id="history"><h2>Reading history</h2><span id="updated"></span></div>
+      <div class="panel">
+        <div class="toolbar">
+          <select id="varFilter"><option value="">All variables</option></select>
+          <span class="count" id="rowCount"></span>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>#</th><th>Time</th><th>Sensor</th><th>Variable key</th><th class="r">Value</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="5" class="emptyrow">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
 
 <script>
 // ===== Settings =====
 const HISTORY_URL = "https://nodered.nicktorstenson.com/sensor-api/history";
-// Backup route through your Cloudflare worker, used only if the server blocks the browser (CORS)
-const PROXY_URL   = "https://jolly-star-7fed.chrisivongxay.workers.dev/history";
-const MY_NODE     = "christian";
+const PROXY_URL   = "https://jolly-star-7fed.chrisivongxay.workers.dev/history"; // backup if the server blocks browsers
 const REFRESH_MS  = 10000;
 
+// Variables the API accepts: key -> title shown on the dashboard
+const LABELS = {
+  verification_key:    "Verification Key",
+  ambient_temperature: "Ambient Temperature",
+  ambient_humidity:    "Ambient Humidity",
+  barometric_pressure: "Barometric Pressure",
+  soil_humidity:       "Soil Moisture 1",
+  soil_humidity_2:     "Soil Moisture 2",
+  door_open:           "Door",
+  light_level:         "Light Level",
+  temperature:         "Temperature",
+  is_at_school:        "At School",
+  air_quality:         "Air Quality",
+  grade:               "Grade",
+};
+
+// Look per variable: accent color + icon
+const I = {
+  key:   '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  therm: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  drop:  '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  leaf:  '<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8zM14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  door:  '<path d="M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01"/><path d="M13 4.56v16.16a1 1 0 0 1-1.24.97L5 20V5.56a2 2 0 0 1 1.52-1.94l4-1A2 2 0 0 1 13 4.56Z"/>',
+  sun:   '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  school:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',
+  wind:  '<path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2"/>',
+  star:  '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+};
+const STYLE = {
+  verification_key:    { c: "#6366f1", icon: I.key },
+  ambient_temperature: { c: "#f97316", icon: I.therm },
+  ambient_humidity:    { c: "#0ea5e9", icon: I.drop },
+  barometric_pressure: { c: "#64748b", icon: I.gauge },
+  soil_humidity:       { c: "#16a34a", icon: I.leaf },
+  soil_humidity_2:     { c: "#0d9488", icon: I.leaf },
+  door_open:           { c: "#e11d48", icon: I.door },
+  light_level:         { c: "#eab308", icon: I.sun },
+  temperature:         { c: "#ef4444", icon: I.therm },
+  is_at_school:        { c: "#8b5cf6", icon: I.school },
+  air_quality:         { c: "#14b8a6", icon: I.wind },
+  grade:               { c: "#db2777", icon: I.star },
+};
+const DEFAULT_STYLE = { c: "#64748b", icon: '<circle cx="12" cy="12" r="9"/>' };
+
 const $ = (id) => document.getElementById(id);
+const label = (v) => LABELS[v] || v;
+const styleOf = (v) => STYLE[v] || DEFAULT_STYLE;
 let rows = [];
 
+// ===== Data =====
 async function fetchJson(url) {
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -82,103 +237,135 @@ async function fetchJson(url) {
 }
 
 async function load() {
-  let json, via = "server";
+  $("refreshBtn").classList.add("spin");
   try {
-    json = await fetchJson(HISTORY_URL);
-  } catch (e1) {
-    try { json = await fetchJson(PROXY_URL); via = "proxy"; }
-    catch (e2) {
-      $("status").innerHTML = `<span class="err">Couldn't load data: ${e1.message}. (Proxy: ${e2.message})</span>`;
-      return;
-    }
+    let json;
+    try { json = await fetchJson(HISTORY_URL); }
+    catch { json = await fetchJson(PROXY_URL); }
+    rows = (Array.isArray(json) ? json : json.history || []).sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+    setLive(true);
+    $("banner").style.display = "none";
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+    $("lastSync").textContent = new Date().toLocaleTimeString();
+    render();
+  } catch (e) {
+    setLive(false);
+    $("banner").textContent = "Can't reach the sensor server right now (" + e.message + "). Retrying automatically.";
+    $("banner").style.display = "block";
+  } finally {
+    $("refreshBtn").classList.remove("spin");
   }
-  rows = Array.isArray(json) ? json : (json.history || []);
-  rows.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
-  $("status").textContent = `Updated ${new Date().toLocaleTimeString()} · ${rows.length} readings (via ${via}) · auto-refresh every ${REFRESH_MS / 1000}s`;
-  render();
 }
 
+function setLive(ok) {
+  $("live").className = "pill " + (ok ? "live" : "offline");
+  $("liveText").textContent = ok ? "Live" : "Offline";
+}
+
+// ===== Formatting =====
 function fmtValue(variable, v) {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (variable === "door_open") return Number(v) ? "Open" : "Closed";
+  if (variable === "is_at_school") return v === true || Number(v) === 1 || v === "true" ? "Yes" : "No";
   if (variable.includes("temperature") && typeof v === "number") return v.toFixed(1) + "°";
   if (variable.includes("humidity") && typeof v === "number") return v.toFixed(1) + "%";
-  if (typeof v === "number") return Number.isInteger(v) ? v : v.toFixed(2);
+  if (variable === "barometric_pressure" && typeof v === "number") return v.toFixed(1) + " hPa";
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : v.toFixed(2);
   return String(v);
+}
+
+function toNumber(v) {
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (v === "true") return 1; if (v === "false") return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 function ago(ts) {
   const s = Math.round((Date.now() - new Date(ts)) / 1000);
-  if (isNaN(s)) return "";
-  if (s < 60) return s + "s ago";
+  if (isNaN(s)) return "–";
+  if (s < 60) return "Just now";
   if (s < 3600) return Math.floor(s / 60) + "m ago";
   if (s < 86400) return Math.floor(s / 3600) + "h ago";
   return Math.floor(s / 86400) + "d ago";
 }
 
-function fillSelect(sel, values, label) {
-  const keep = sel.value;
-  sel.innerHTML = `<option value="">${label}</option>`;
-  values.forEach((v) => sel.add(new Option(v, v)));
-  sel.value = values.includes(keep) ? keep : "";
+function sparkline(values, color) {
+  if (values.length < 2) return "";
+  const w = 200, h = 34, pad = 3;
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => [
+    pad + (i * (w - 2 * pad)) / (values.length - 1),
+    h - pad - ((v - min) / span) * (h - 2 * pad),
+  ]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const area = line + ` L${pts.at(-1)[0].toFixed(1)} ${h} L${pts[0][0].toFixed(1)} ${h} Z`;
+  const last = pts.at(-1);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <path d="${area}" fill="${color}" opacity=".08"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="2.5" fill="${color}"/></svg>`;
 }
 
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ===== Render =====
 function render() {
-  const nodes = [...new Set(rows.map((r) => r.node_id))].sort();
-  const vars = [...new Set(rows.map((r) => r.variable))].sort();
+  const vars = [...new Set([...Object.keys(LABELS), ...rows.map((r) => r.variable)])];
+  const byVar = {};
+  for (const r of rows) (byVar[r.variable] ||= []).push(r);       // newest first
 
-  // stat tiles
-  $("statCount").textContent = rows.length;
-  $("statNodes").textContent = nodes.length;
-  $("statLatest").textContent = rows[0] ? ago(rows[0].timestamp) : "–";
+  // KPIs
+  const day = Date.now() - 86400000;
+  const reporting = vars.filter((v) => byVar[v]).length;
+  $("kTotal").textContent = rows.length.toLocaleString();
+  $("k24").textContent = rows.filter((r) => new Date(r.timestamp) > day).length.toLocaleString();
+  $("kSensors").innerHTML = `${reporting}<small> / ${vars.length}</small>`;
+  $("kLast").textContent = rows[0] ? ago(rows[0].timestamp) : "–";
+  $("kLastAt").textContent = rows[0] ? new Date(rows[0].timestamp).toLocaleString() : "";
 
-  // node cards: latest value per variable
-  const latest = {};
-  for (const r of rows) {                         // rows are newest first
-    latest[r.node_id] ||= { time: r.timestamp, vars: {} };
-    if (!(r.variable in latest[r.node_id].vars)) latest[r.node_id].vars[r.variable] = r.value;
-  }
-  $("nodes").innerHTML = "";
-  for (const node of Object.keys(latest).sort((a, b) => (b === MY_NODE) - (a === MY_NODE))) {
-    const card = document.createElement("div");
-    card.className = "node" + (node === MY_NODE ? " mine" : "");
-    const h = document.createElement("h3");
-    h.textContent = node;
-    const a = document.createElement("span");
-    a.className = "ago"; a.textContent = ago(latest[node].time);
-    h.appendChild(a); card.appendChild(h);
-    for (const [variable, value] of Object.entries(latest[node].vars)) {
-      const line = document.createElement("div");
-      line.className = "reading";
-      const k = document.createElement("span"); k.textContent = variable;
-      const v = document.createElement("span"); v.className = "v"; v.textContent = fmtValue(variable, value);
-      line.append(k, v); card.appendChild(line);
-    }
-    $("nodes").appendChild(card);
-  }
+  // Sensor cards
+  $("sensorGrid").innerHTML = vars.map((v) => {
+    const s = styleOf(v), list = byVar[v] || [], r = list[0];
+    const icon = `<div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.icon}</svg></div>`;
+    if (!r) return `<div class="sensor empty" style="--c:${s.c}">
+        <div class="head">${icon}<div class="title"><span class="name">${esc(label(v))}</span><span class="key mono">${esc(v)}</span></div></div>
+        <div class="value">No data yet</div><div class="meta">Waiting for first reading</div></div>`;
+    const nums = list.slice(0, 24).map((x) => toNumber(x.value)).reverse();
+    const extra = nums.every((n) => n !== null)
+      ? sparkline(nums, s.c)
+      : `<div class="keys">${list.slice(1, 4).map((x) => `<span class="mono">${esc(fmtValue(v, x.value))}</span>`).join("")}</div>`;
+    return `<div class="sensor" style="--c:${s.c}">
+        <div class="head">${icon}<div class="title"><span class="name">${esc(label(v))}</span><span class="key mono">${esc(v)}</span></div><span class="status">${ago(r.timestamp)}</span></div>
+        <div class="value ${typeof r.value === "string" ? "mono" : ""}">${esc(fmtValue(v, r.value))}</div>
+        <div class="meta">${list.length} reading${list.length > 1 ? "s" : ""}</div>${extra}</div>`;
+  }).join("");
 
-  // history table
-  fillSelect($("nodeFilter"), nodes, "All nodes");
-  fillSelect($("varFilter"), vars, "All variables");
-  const nf = $("nodeFilter").value, vf = $("varFilter").value;
-  $("rows").innerHTML = "";
-  for (const r of rows) {
-    if ((nf && r.node_id !== nf) || (vf && r.variable !== vf)) continue;
-    const tr = document.createElement("tr");
-    if (r.node_id === MY_NODE) tr.className = "mine";
-    const cells = [r.id, new Date(r.timestamp).toLocaleString(), r.node_id, r.variable, fmtValue(r.variable, r.value)];
-    cells.forEach((c, i) => {
-      const td = document.createElement("td");
-      td.textContent = c;
-      if (i === 4) td.className = "val";
-      tr.appendChild(td);
-    });
-    $("rows").appendChild(tr);
-  }
+  // Filter + table
+  const sel = $("varFilter"), keep = sel.value;
+  sel.innerHTML = `<option value="">All variables</option>` + vars.map((v) => `<option value="${esc(v)}">${esc(label(v))}</option>`).join("");
+  sel.value = vars.includes(keep) ? keep : "";
+  const shown = sel.value ? rows.filter((r) => r.variable === sel.value) : rows;
+  $("rowCount").textContent = `${shown.length} reading${shown.length === 1 ? "" : "s"}`;
+  $("rows").innerHTML = shown.length ? shown.map((r) => `<tr>
+      <td class="id mono">${esc(r.id ?? "")}</td>
+      <td class="time">${esc(new Date(r.timestamp).toLocaleString())}</td>
+      <td><span class="tag" style="--c:${styleOf(r.variable).c}"><i></i>${esc(label(r.variable))}</span></td>
+      <td class="keycol mono">${esc(r.variable)}</td>
+      <td class="val mono">${esc(fmtValue(r.variable, r.value))}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="emptyrow">No readings yet</td></tr>`;
 }
+
+// highlight the sidebar link for the section in view
+const links = [...document.querySelectorAll('nav a[href^="#"]')];
+addEventListener("scroll", () => {
+  let cur = "overview";
+  for (const id of ["overview", "sensors", "history"]) if ($(id).getBoundingClientRect().top < 140) cur = id;
+  if (innerHeight + scrollY >= document.body.scrollHeight - 4) cur = "history";
+  links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + cur));
+});
 
 $("refreshBtn").onclick = load;
-$("nodeFilter").onchange = render;
 $("varFilter").onchange = render;
 load();
 setInterval(load, REFRESH_MS);
